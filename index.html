@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>My Planner · 2027</title>
 <meta name="theme-color" content="#1b1440">
+<meta name="apple-mobile-web-app-title" content="My Planner">
+<meta name="application-name" content="My Planner">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Doto:wght@700;800;900&family=Anton&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
@@ -78,6 +82,7 @@ button{cursor:pointer;border:0;background:none}
 #bg .dim{position:absolute;inset:0;background:#000;opacity:var(--dim)}
 html[data-bg="plain"] #bg .orb{display:none}
 html[data-bg="calm"] #bg .orb{opacity:.25}
+html[data-solid] #bg .orb{display:none}
 @keyframes float{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(40px,30px) scale(1.08)}}
 
 /* shell */
@@ -363,7 +368,7 @@ html[data-theme="ember"] .pop{background:rgba(30,14,9,.9)}
 .tog{width:46px;height:26px;border-radius:999px;background:var(--line);position:relative;flex:none;transition:.25s}
 .tog::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.25s;box-shadow:0 2px 6px rgba(0,0,0,.3)}
 .tog.on{background:var(--accent)}.tog.on::after{left:23px}
-.themes{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.themes{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
 .th{border-radius:16px;padding:6px;border:2px solid transparent;cursor:pointer;text-align:center;font-size:12px;transition:.2s}
 .th.on{border-color:var(--accent)}
 .th .sw{height:64px;border-radius:12px;margin-bottom:6px;position:relative;overflow:hidden}
@@ -524,7 +529,7 @@ function day(k = UI.day) { return (S.days[k] ||= blankDay()); }
 function defaults() {
   return {
     v: 1,
-    profile: { name: window.PLANNER_GIVEAWAY ? 'Friend' : 'Adith', sub: 'Make 2027 count', theme: 'twilight', bg: 'aurora', photo: '', blur: 22, glass: 0.13, bright: 1, dim: 0, sounds: true, weekStart: 1 },
+    profile: { name: window.PLANNER_GIVEAWAY ? '' : 'Adith', sub: 'Make 2027 count', theme: 'twilight', bg: 'aurora', photo: '', blur: 22, glass: 0.13, bright: 1, dim: 0, sounds: true, weekStart: 1 },
     goalsCfg: { water: 8, sleep: 8, move: 30, reading: 20, weekMove: 150 },
     days: {}, events: [], list: [], habits: [], quits: [], supps: [], book: { title: 'Atomic Habits', goal: 20 },
     notes: [], custom: [], goals: [], word: 'STEADY', wheel: {}, wheelPrev: {}, challenges: [], focus: { len: 25, short: 5, long: 15, sessions: [] },
@@ -725,6 +730,7 @@ function one(text, k, mode) {
   S.list.unshift({ id: uid(), text: cap(text), done: false });
   return `Added “${esc(cap(text))}” to the list`;
 }
+const appName = () => 'My Planner';
 const cap = t => { t = String(t).trim(); return t.charAt(0).toUpperCase() + t.slice(1); };
 function nextFreeSlot(date) {
   let t = date === dkey() ? Math.ceil((nowMin() + 15) / 30) * 30 : 540;
@@ -763,18 +769,49 @@ function render(fresh) {
 }
 const rerender = () => render(false);
 
+/* ---------- custom theme: a whole palette from one colour ---------- */
+const CUSTOM_VARS = ['--bg1', '--bg2', '--bg3', '--bg4', '--accent2', '--accent3', '--faint', '--card-rgb', '--line', '--shadow', '--ok', '--glass'];
+function hexHsl(hex) {
+  const n = parseInt(hex.slice(1), 16), r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+  let h = 0, s = 0; if (d) { s = d / (1 - Math.abs(2 * l - 1)); h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h = (h * 60 + 360) % 360; }
+  return [h, s * 100, l * 100];
+}
+function customTheme(hex, solid) {
+  const r = document.documentElement;
+  if (!hex) { delete r.dataset.solid; CUSTOM_VARS.forEach(v => r.style.removeProperty(v)); r.style.removeProperty('--custom-accent'); r.style.removeProperty('--custom-text'); return; }
+  if (solid) r.dataset.solid = '1'; else delete r.dataset.solid;
+  if (solid) {
+    const [, , L] = hexHsl(hex), n = parseInt(hex.slice(1), 16), lum = (0.2126 * (n >> 16 & 255) + 0.7152 * (n >> 8 & 255) + 0.0722 * (n & 255)) / 255, light = lum > .6;
+    const set = { '--bg1': hex, '--bg2': hex, '--bg3': hex, '--bg4': hex, '--accent2': light ? '#ff6fae' : '#ffb27a', '--accent3': light ? '#4f8cff' : '#8ab4ff',
+      '--faint': light ? 'rgba(0,0,0,.06)' : 'rgba(255,255,255,.08)', '--card-rgb': light ? '255,255,255' : (L < 8 ? '255,255,255' : '255,255,255'), '--glass': L < 8 ? '.07' : (light ? '.6' : '.12'),
+      '--line': light ? 'rgba(0,0,0,.12)' : 'rgba(255,255,255,.14)', '--shadow': light ? 'rgba(0,0,0,.12)' : 'rgba(0,0,0,.5)', '--ok': light ? '#2bb673' : '#8cf0c4' };
+    Object.entries(set).forEach(([k, v]) => r.style.setProperty(k, v));
+    r.style.setProperty('--custom-accent', light ? '#6a3df0' : '#d4b8ff'); r.style.setProperty('--custom-text', light ? '#1d1a24' : '#f7f4ff');
+    return;
+  }
+  const [h, s0] = hexHsl(hex), s = Math.max(35, s0), hs = (dh, sat, l) => `hsl(${(h + dh + 360) % 360} ${sat}% ${l}%)`;
+  const set = { '--bg1': hs(0, s * .55, 6), '--bg2': hs(0, s * .7, 18), '--bg3': hs(0, s, 46), '--bg4': hs(35, s * .8, 30), '--accent2': hs(40, 85, 74), '--accent3': hs(-30, 85, 66),
+    '--faint': 'rgba(255,255,255,.08)', '--card-rgb': '255,255,255', '--line': 'rgba(255,255,255,.15)', '--shadow': 'rgba(0,0,0,.45)', '--ok': '#8cf0c4' };
+  Object.entries(set).forEach(([k, v]) => r.style.setProperty(k, v));
+  r.style.setProperty('--custom-accent', hs(0, Math.min(95, s + 10), 72)); r.style.setProperty('--custom-text', '#f7f4ff');
+}
+
 /* ---------- apply look ---------- */
 function applyLook() {
   const P = S.profile, r = document.documentElement;
   r.dataset.theme = P.theme; r.dataset.bg = P.bg;
+  customTheme(P.theme === 'custom' ? (P.customColor || '#3a7bd5') : null, P.customSolid);
   r.style.setProperty('--blur', P.blur + 'px'); r.style.setProperty('--glass', P.theme === 'day' ? Math.max(P.glass, .45) : P.glass);
   r.style.setProperty('--bright', P.bright); r.style.setProperty('--dim', P.dim);
   const setOr = (k, v) => v ? r.style.setProperty(k, v) : r.style.removeProperty(k);
-  setOr('--text', P.textColor); setOr('--muted', P.textColor ? `color-mix(in srgb, ${P.textColor} 68%, transparent)` : ''); setOr('--accent', P.accent);
+  const cu = P.theme === 'custom', tx = P.textColor || (cu ? getComputedStyle(r).getPropertyValue('--custom-text').trim() : ''), ac = P.accent || (cu ? getComputedStyle(r).getPropertyValue('--custom-accent').trim() : '');
+  setOr('--text', tx); setOr('--muted', tx ? `color-mix(in srgb, ${tx} 68%, transparent)` : ''); setOr('--accent', ac);
   const bg = $('#bg'); bg.classList.toggle('has-photo', !!P.photo); $('#bg .photo').style.backgroundImage = P.photo ? `url(${P.photo})` : '';
-  $('#meName').textContent = P.name; $('#meSub').textContent = P.sub; $('#avatar').textContent = (P.name[0] || 'A').toUpperCase();
-  $('#brandName').textContent = P.name + "'s"; $('.logo').textContent = (P.name[0] || 'A').toUpperCase();
-  document.title = `${P.name}'s Planner · 2027`;
+  const ini = (P.name[0] || '✦').toUpperCase();
+  $('#meName').textContent = P.name || 'You'; $('#meSub').textContent = P.sub; $('#avatar').textContent = ini;
+  $('#brandName').textContent = 'My'; $('.logo').textContent = ini;
+  document.title = appName();
+  ['apple-mobile-web-app-title', 'application-name'].forEach(n => { const m = document.querySelector(`meta[name="${n}"]`); if (m) m.content = appName(); });
   $('#modeBtn').textContent = P.theme === 'day' ? '☾' : '☀';
   const tc = getComputedStyle(r).getPropertyValue('--bg2').trim(); $('meta[name=theme-color]').content = tc || '#1b1440';
 }
@@ -828,11 +865,13 @@ window.addEventListener('resize', () => { const c = cols(); if (c !== lastCols &
 const cols = () => innerWidth > 1380 ? 3 : innerWidth > 820 ? 2 : 1;
 
 function boot() {
-  load(); applyLook(); tickClock(); setInterval(tickClock, 15000);
+  load();
+  if (window.PLANNER_GIVEAWAY && S.profile.name === 'Friend') { S.profile.name = ''; S.profile.asked = false; save(); }
+  applyLook(); tickClock(); setInterval(tickClock, 15000);
   // roll the selected day over at midnight
   setInterval(() => { const k = dkey(); if (UI.today !== k) { UI.today = k; UI.day = k; if (current === 'today') rerender(); } }, 60000); UI.today = dkey();
   lastCols = cols(); render(true);
-  if (window.PLANNER_GIVEAWAY && !S.profile.asked) setTimeout(() => ask({ title: 'Welcome to your 2027 planner ✨', text: 'It saves in this browser only. Nothing is uploaded.', fields: [{ k: 'name', label: 'What should I call you?', ph: 'Your first name' }], ok: 'Let\'s go', onOk: v => { S.profile.name = cap(v.name.trim() || 'Friend'); S.profile.asked = true; applyLook(); save(); render(true); } }), 400);
+  if (window.PLANNER_GIVEAWAY && !S.profile.asked) setTimeout(() => ask({ title: 'Welcome to your 2027 planner ✨', text: 'It saves in this browser only. Nothing is uploaded.', fields: [{ k: 'name', label: 'What should I call you?', ph: 'Your first name' }], ok: 'Let\'s go', onOk: v => { S.profile.name = v.name.trim() ? cap(v.name.trim()) : ''; S.profile.asked = true; applyLook(); save(); render(true); setTimeout(() => toast(`Hi ${esc(S.profile.name || 'there')}! Now add My Planner to your home screen or bookmarks.`), 300); } }), 400);
 }
 
 </script>
@@ -1087,7 +1126,7 @@ function heroCard() {
   return `<div class="card hero"><div class="grow" style="min-width:0">
       <div class="head" style="margin:0"><div><div class="date">${WDL[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()} ${to27 > 0 ? `· ${to27} days to 2027` : ''}</div></div></div>
       <div class="big">${MON[d.getMonth()].toUpperCase()} <span>${d.getDate()}</span></div>
-      <div class="greet">${isToday() ? `${greeting()}, ${esc(S.profile.name)}.` : `Looking at ${WDL[d.getDay()]}.`} <span class="meta" style="font-size:14px;font-weight:400">${esc(S.profile.sub)}</span></div>
+      <div class="greet">${isToday() ? `${greeting()}${S.profile.name ? ', ' + esc(S.profile.name) : ''}.` : `Looking at ${WDL[d.getDay()]}.`} <span class="meta" style="font-size:14px;font-weight:400">${esc(S.profile.sub)}</span></div>
       <div class="weekstrip">${Array.from({ length: 7 }, (_, i) => { const x = addDays(w0, i), k = dkey(x); return `<button class="${k === UI.day ? 'on' : ''}" data-act="pickDay" data-k="${k}">${WD[i][0]}<b>${x.getDate()}</b></button>`; }).join('')}
         <button data-act="shiftWeek" data-n="-7" title="Last week">‹</button><button data-act="shiftWeek" data-n="7" title="Next week">›</button>${isToday() ? '' : '<button data-act="pickDay" data-k="' + dkey() + '" style="width:auto;padding:8px 12px">Today</button>'}</div>
       ${nx ? `<div class="next"><span class="grow"><small>${inTxt}</small>${fmt24(nx.start)} · ${esc(nx.title)}, ${nx.dur} min</span><button class="btn round pri" data-act="evTick" data-id="${nx.id}" title="Done">✓</button></div>` : `<div class="next"><span class="grow"><small>All done</small>Nothing left on the plan. Enjoy the evening.</span></div>`}
@@ -1432,14 +1471,14 @@ let focusInt;
 function focusTick() {
   const f = F(); if (f.running) { f.left = Math.max(0, Math.round((f.endAt - Date.now()) / 1000)); if (f.left === 0) focusEnd(); }
   const clock = $('#fClock'); if (clock) { clock.textContent = `${pad(Math.floor(f.left / 60))}:${pad(f.left % 60)}`; const c = $('#fRing'); if (c) c.style.strokeDashoffset = c.getAttribute('stroke-dasharray') * (f.left / modeLen(f.mode)); }
-  document.title = f.running ? `${pad(Math.floor(f.left / 60))}:${pad(f.left % 60)} · ${f.mode === 'focus' ? 'Focus' : 'Break'}` : `${S.profile.name}'s Planner · 2027`;
+  document.title = f.running ? `${pad(Math.floor(f.left / 60))}:${pad(f.left % 60)} · ${f.mode === 'focus' ? 'Focus' : 'Break'}` : appName();
   $('#clock') && f.running && ($('#clock').textContent = `◷ ${pad(Math.floor(f.left / 60))}:${pad(f.left % 60)}`);
 }
 function focusEnd() {
   const f = F(); f.running = false; sound('chime');
   if (f.mode === 'focus') { S.focus.sessions.push({ date: dkey(), min: S.focus.len, label: f.label || 'Focus' }); f.round++; save(); toast(`🎯 Session done. Take a ${f.round % 4 ? 'short' : 'long'} break.`); f.mode = f.round % 4 ? 'short' : 'long'; }
   else { toast('Break over. Ready for the next one?'); f.mode = 'focus'; }
-  f.left = modeLen(f.mode); if (Notification?.permission === 'granted') new Notification(f.mode === 'focus' ? 'Break over' : 'Focus session done', { body: S.profile.name + "'s Planner" });
+  f.left = modeLen(f.mode); if (Notification?.permission === 'granted') new Notification(f.mode === 'focus' ? 'Break over' : 'Focus session done', { body: appName() });
   if (current === 'focus') rerender(); tickClock();
 }
 PAGES.focus = {
@@ -1510,9 +1549,9 @@ const THEMES = [['twilight', 'Twilight', 'linear-gradient(135deg,#120c33,#33186b
 PAGES.me = {
   render() {
     const P = S.profile, used = (JSON.stringify(S).length / 1024).toFixed(0);
-    return `<div class="head"><div><div class="date">Me</div><h1>${esc(P.name)}</h1><div class="sub">${esc(P.sub)}</div></div></div>
+    return `<div class="head"><div><div class="date">Me</div><h1>${esc(P.name || 'You')}</h1><div class="sub">${esc(P.sub)}</div></div></div>
       <div class="grid"><div class="c7" style="display:flex;flex-direction:column;gap:16px"><div class="card"><div class="top"><h3><span class="i">🎨</span>Look</h3><span class="meta">Theme changes the whole look</span></div>
-        <div class="themes">${THEMES.map(([id, l, bg, ac]) => `<div class="th ${P.theme === id ? 'on' : ''}" data-act="theme" data-id="${id}"><div class="sw" style="background:${bg}"><i style="background:${ac}"></i></div>${l}</div>`).join('')}</div>
+        <div class="themes">${THEMES.map(([id, l, bg, ac]) => `<div class="th ${P.theme === id ? 'on' : ''}" data-act="theme" data-id="${id}"><div class="sw" style="background:${bg}"><i style="background:${ac}"></i></div>${l}</div>`).join('')}<label class="th ${P.theme === 'custom' ? 'on' : ''}" title="Pick any colour" style="position:relative"><div class="sw" style="background:${P.theme === 'custom' ? `linear-gradient(135deg,var(--bg1),var(--bg2) 50%,var(--bg3))` : 'conic-gradient(from 90deg,#ff5f6d,#ffc371,#7bdc6a,#4fe3d1,#7fb0ff,#d38cff,#ff5f6d)'}"><i style="background:#fff"></i></div>Your colour<input type="color" value="${P.customColor || '#3a7bd5'}" data-input="customCol" data-change="customColDone" style="opacity:0;position:absolute;inset:0;width:100%;height:100%;cursor:pointer"></label></div>${P.theme === 'custom' ? `<div class="setrow" style="margin-top:12px"><span>Your colour as</span><div class="seg"><button class="${P.customSolid ? '' : 'on'}" data-act="customMode" data-v="0">Gradient</button><button class="${P.customSolid ? 'on' : ''}" data-act="customMode" data-v="1">Solid</button></div></div>` : ''}
         <div class="group mt2">Background</div>
         <div class="bgs mt">${[['aurora', 'Aurora'], ['calm', 'Calm'], ['plain', 'Plain']].map(([id, l]) => `<button class="${P.bg === id && !P.photo ? 'on' : ''}" style="background:${id === 'plain' ? 'var(--bg2)' : 'radial-gradient(circle at 30% 30%,var(--accent),var(--bg2))'}" data-act="bgSet" data-id="${id}">${l}</button>`).join('')}
           <button class="${P.photo ? 'on' : ''}" style="background:${P.photo ? `url(${P.photo}) center/cover` : 'var(--faint)'};color:var(--text)" data-act="bgPhoto">${P.photo ? '' : '+ Photo'}</button>${P.photo ? '<button class="btn sm" style="width:auto;height:auto;align-self:center" data-act="bgSet" data-id="aurora">Remove photo</button>' : ''}<input type="file" accept="image/*" id="photoIn" hidden data-change="photo"></div>
@@ -1538,13 +1577,16 @@ function swatches(key, list) {
 }
 ACT.pickCol = a => { S.profile[a.dataset.k] = a.dataset.c; applyLook(); sound('tick'); save(); rerender(); };
 ACT.pickColIn = a => { S.profile[a.dataset.k] = a.value; applyLook(); save(); };
+ACT.customCol = a => { S.profile.customColor = a.value; S.profile.theme = 'custom'; S.profile.lastDark = 'custom'; applyLook(); save(); };
+ACT.customMode = a => { S.profile.customSolid = a.dataset.v === '1'; applyLook(); sound('tick'); save(); rerender(); };
+ACT.customColDone = a => { ACT.customCol(a); sound('tick'); rerender(); };
 ACT.theme = a => { S.profile.theme = a.dataset.id; if (a.dataset.id !== 'day') S.profile.lastDark = a.dataset.id; applyLook(); sound('tick'); save(); rerender(); };
 ACT.bgSet = a => { S.profile.bg = a.dataset.id; S.profile.photo = ''; applyLook(); save(); rerender(); };
 ACT.bgPhoto = () => $('#photoIn').click();
 ACT.photo = a => { const f = a.files[0]; if (!f) return; const img = new Image(); img.onload = () => { const s = Math.min(1, 1800 / img.width), c = document.createElement('canvas'); c.width = img.width * s; c.height = img.height * s; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); S.profile.photo = c.toDataURL('image/jpeg', 0.8); S.profile.dim = Math.max(S.profile.dim, 0.25); applyLook(); save(); rerender(); URL.revokeObjectURL(img.src); }; img.src = URL.createObjectURL(f); };
 ACT.look = a => { const k = a.dataset.k; S.profile[k] = +a.value; a.nextElementSibling.textContent = a.value + (k === 'blur' ? 'px' : ''); applyLook(); save(); };
 ACT.lookReset = () => { Object.assign(S.profile, { blur: 22, glass: 0.13, bright: 1, dim: 0, textColor: '', accent: '' }); applyLook(); save(); rerender(); };
-ACT.prof = a => { S.profile[a.dataset.k] = a.value.trim() || S.profile[a.dataset.k]; applyLook(); save(); rerender(); toast('Saved'); };
+ACT.prof = a => { S.profile[a.dataset.k] = a.dataset.k === 'name' ? a.value.trim() : (a.value.trim() || S.profile[a.dataset.k]); applyLook(); save(); rerender(); toast('Saved'); };
 ACT.sounds = () => { S.profile.sounds = !S.profile.sounds; save(); sound('done'); rerender(); };
 ACT.exportData = () => { const b = new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' }), u = URL.createObjectURL(b), l = document.createElement('a'); l.href = u; l.download = `planner-backup-${dkey()}.json`; l.click(); setTimeout(() => URL.revokeObjectURL(u), 1000); toast('Backup saved to Downloads'); };
 ACT.importData = () => $('#importIn').click();
